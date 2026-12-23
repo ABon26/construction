@@ -53,7 +53,12 @@ function diagram(tasks) {
       name.map((line, i) => svg("text", { class: "name", x: x + BOX / 2, y: y + (name.length === 1 ? 30 : 21) + i * 17 }, line)),
       svg("text", { class: "when", x: x + BOX / 2, y: y + 58 }, [span(task.start, task.end), state].filter(Boolean).join(" · ")));
   });
-  return svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "group", "aria-label": "Flow diagram of the tasks" }, lines, boxes);
+  const drawing = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "group", "aria-label": "Flow diagram of the tasks" }, lines, boxes);
+  // Grows with the page (to at most twice its own size, so a few boxes do not become huge); never smaller, a phone scrolls instead.
+  drawing.style.width = "100%";
+  drawing.style.minWidth = `${width}px`;
+  drawing.style.maxWidth = `${width * 2}px`;
+  return drawing;
 }
 
 export function flowPage(store) {
