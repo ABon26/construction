@@ -70,6 +70,7 @@ function render() {
   const [, page, id] = location.hash.split("/");
   if (page !== "task") store.draft = null;
   const scroll = window.scrollY;
+  root.dataset.page = page || "home";      // the stylesheet lays out wide screens per page
   let content;
   if (page === "room") content = roomPage(store, Number(id));
   else if (page === "task") content = taskPage(store, Number(id));

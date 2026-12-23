@@ -4,7 +4,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 640px; margin: 0 auto; padding: 16px 14px 60px; }
+main { margin: 0 auto; padding: 16px clamp(14px, 2vw, 32px) 60px; }
 [hidden] { display: none !important; }
 h1 { margin: 6px 0; font-size: 1.6rem; overflow-wrap: anywhere; }
 h2 { margin: 14px 0 6px; font-size: 1.1rem; }
@@ -58,7 +58,7 @@ legend { font-size: .8rem; color: var(--muted); padding: 0; }
 summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-weight: 600; color: var(--accent); }
 .manage { margin: 14px 0; }
 .flow { overflow-x: auto; padding: 4px 0; }
-.flow svg { display: block; margin: 0 auto; }
+.flow svg { display: block; margin: 0 auto; height: auto; }
 .edge { fill: none; stroke: var(--muted); stroke-width: 2; }
 .head { fill: var(--muted); }
 .node rect { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
@@ -67,3 +67,11 @@ summary { cursor: pointer; min-height: 40px; display: flex; align-items: center;
 .node.done { opacity: .5; }
 .node text { text-anchor: middle; fill: var(--text); font-size: 13px; }
 .node .name { font-weight: 600; font-size: 14px; }
+
+/* A wide screen: cards sit next to each other and the page uses the whole width. */
+@media (min-width: 900px) {
+  #page { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); column-gap: 16px; align-items: start; }
+  #page > * { grid-column: 1 / -1; min-width: 0; }
+  #page[data-page=home] > .room, #page[data-page=task] > .card { grid-column: auto; }
+  .add-row { max-width: 640px; }
+}
