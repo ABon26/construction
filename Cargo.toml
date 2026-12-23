@@ -1,0 +1,26 @@
+[package]
+name = "construction"
+version = "0.1.0"
+edition = "2021"
+description = "Planning construction work at home (construction.bonhage.nl)"
+publish = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[dependencies]
+axum = "0.8.9"
+chrono = "0.4.45"
+chrono-tz = "0.10.4"
+hex = "0.4.3"
+httparse = "1.10.1"
+rand = "0.10.4"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+sha2 = "0.11.1"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "fs", "time", "net", "signal"] }
+webpki-roots = "1.0.12"

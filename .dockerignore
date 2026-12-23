@@ -1,0 +1,11 @@
+.git
+.github
+.env
+data
+tests
+deploy
+src
+target
+Cargo.toml
+Cargo.lock
+*.md

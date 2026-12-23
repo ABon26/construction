@@ -1,0 +1,54 @@
+# Builds and tests the Rust program. On main it also publishes the finished program to the branch `built`,
+# which is what ~/construction/update.sh on the server downloads (the server cannot compile Rust: it has too little memory).
+name: rust
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: rust:1-bookworm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unit tests
+        run: cargo test --release
+
+      - name: Build the program
+        run: cargo build --release
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tools for the black-box tests
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3-pytest
+
+      - name: Tests against the finished program, and the page rules in Node
+        env:
+          CONSTRUCTION_BIN: ${{ github.workspace }}/target/release/construction
+        run: python3 -m pytest tests -q
+
+      - name: Publish the program for the server
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          mkdir /tmp/built
+          cp target/release/construction /tmp/built/construction
+          echo "${GITHUB_SHA}" > /tmp/built/SOURCE_SHA
+          uname -m > /tmp/built/ARCH
+          cd /tmp/built
+          git init -q -b built
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add .
+          git commit -q -m "Rust program built from ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" built

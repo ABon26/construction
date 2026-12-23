@@ -1,0 +1,37 @@
+# The construction planner. It joins the Docker network of the oefentuin stack, so the Caddy there can reach it as "construction".
+# No port is published on the server.
+name: construction
+
+services:
+  construction:
+    build: .
+    container_name: construction
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    environment:
+      CONSTRUCTION_HOST: construction.bonhage.nl
+      CONSTRUCTION_AUTHELIA_URL: http://authelia:9091
+      # A second lock besides Authelia: only these usernames get in.
+      CONSTRUCTION_ALLOWED_USERS: alex
+      CONSTRUCTION_NOTES_URL: http://notes:8082
+      # The secret shared with the dashboard and the notes app. It comes from the file .env next to this one (never in git).
+      CONSTRUCTION_KEY: ${CONSTRUCTION_KEY:-}
+    healthcheck:
+      test: ["CMD", "/app/construction", "healthcheck", "8085"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  default:
+    name: oefentuin-server_default
+    external: true

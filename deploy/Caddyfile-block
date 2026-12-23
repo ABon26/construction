@@ -1,0 +1,19 @@
+# Add this block to ~/oefentuin/Caddyfile, below the blocks that are already there.
+construction.bonhage.nl {
+	encode zstd gzip
+	# Only for the dashboard and the notes app inside Docker.
+	handle /internal/* {
+		respond 404
+	}
+	# The calendar link that Proton Calendar reads. No sign-in: the long secret in the address is the key.
+	handle /cal/* {
+		reverse_proxy construction:8085
+	}
+	handle {
+		forward_auth authelia:9091 {
+			uri /api/authz/forward-auth
+			copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+		}
+		reverse_proxy construction:8085
+	}
+}
