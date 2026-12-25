@@ -206,12 +206,22 @@ fn write_task(conn: &Connection, id: i64, data: &Data) -> Res<i64> {
         "UPDATE tasks SET name = ?, start_day = ?, end_day = ?, hours = ?, done_on = ?, show_on_tasks = ? WHERE id = ?",
         params![name, start.map(iso), end.map(iso), hours, done_on, show, id],
     )?;
+    // Moving to another project takes only this task: its rooms belong to the old project and are dropped, its links stay.
+    let project = match data.get("project_id") {
+        None => old.project_id,
+        Some(v) => id_of(Some(v))?,
+    };
+    if project != old.project_id {
+        exists(conn, "projects", project)?;
+        conn.execute("UPDATE tasks SET project_id = ? WHERE id = ?", [project, id])?;
+        conn.execute("DELETE FROM task_rooms WHERE task_id = ?", [id])?;
+    }
     if let Some(value) = data.get("room_ids") {
         let Some(list) = value.as_array() else { return bad("The request was not understood.") };
         conn.execute("DELETE FROM task_rooms WHERE task_id = ?", [id])?;
         for entry in list {
             let room = id_of(Some(entry))?;
-            let ok = conn.query_row("SELECT 1 FROM rooms WHERE id = ? AND project_id = ?", [room, old.project_id], |_| Ok(())).optional()?;
+            let ok = conn.query_row("SELECT 1 FROM rooms WHERE id = ? AND project_id = ?", [room, project], |_| Ok(())).optional()?;
             if ok.is_none() {
                 return bad("That room is not part of this project.");
             }

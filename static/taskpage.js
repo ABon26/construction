@@ -4,13 +4,20 @@ import { longDay, shortDay } from "./planfmt.js";
 import { notesCard, warnings } from "./parts.js";
 
 function draftOf(task) {
-  return { id: task.id, name: task.name, start: task.start || "", end: task.end || "", hours: task.hours ? String(task.hours) : "",
+  return { id: task.id, project_id: task.project_id, name: task.name, start: task.start || "", end: task.end || "", hours: task.hours ? String(task.hours) : "",
     room_ids: [...task.room_ids], show_on_tasks: task.show_on_tasks, done: task.done };
 }
 
-function form(store, task, rooms) {
+function form(store, task) {
   if (store.draft?.id !== task.id) store.draft = { ...draftOf(task), was: draftOf(task) };
   const draft = store.draft;
+  const { projects } = store.data;
+  const rooms = store.data.rooms.filter((r) => r.project_id === draft.project_id);
+  const move = (project) => {
+    draft.project_id = project;
+    draft.room_ids = project === task.project_id ? [...task.room_ids] : [];
+    store.render();
+  };
   const field = (label, type, key, more = {}) => h("label", { class: "field" }, h("span", {}, label),
     h("input", { type, value: draft[key], ...more, oninput: (e) => { draft[key] = e.target.value; } }));
   const tick = (label, checked, onchange) => h("label", { class: "tick" }, h("input", { type: "checkbox", checked, onchange }), h("span", {}, label));
@@ -20,7 +27,9 @@ function form(store, task, rooms) {
     const { was } = draft;
     const body = {};
     for (const key of ["name", "show_on_tasks", "done"]) if (draft[key] !== was[key]) body[key] = draft[key];
-    if (String(draft.room_ids) !== String(was.room_ids)) body.room_ids = draft.room_ids;
+    const moved = draft.project_id !== was.project_id;
+    if (moved) body.project_id = draft.project_id;
+    if (moved || String(draft.room_ids) !== String(was.room_ids)) body.room_ids = draft.room_ids;
     if (draft.hours !== was.hours) body.hours = Number(draft.hours.replace(",", ".") || 0);
     for (const key of ["start", "end"]) if (draft[key] !== was[key]) body[key] = draft[key] || null;
     if (body.start === null) body.end = null;
@@ -28,10 +37,14 @@ function form(store, task, rooms) {
     store.draft = null;
     store.moved = null;
     if (!(await store.send(`/api/tasks/${task.id}`, "PUT", body))) store.draft = draft;
+    else if (moved) store.setProject(draft.project_id);      // "‹ Construction" then leads to where the task went
   };
   return h("form", { class: "card", onsubmit: save },
     field("Task", "text", "name", { maxlength: 100 }),
     h("div", { class: "fields" }, field("Start", "date", "start"), field("End", "date", "end"), field("Hours", "text", "hours", { inputmode: "decimal" })),
+    projects.length > 1 && h("label", { class: "field" }, h("span", {}, "Project"),
+      h("select", { onchange: (e) => move(Number(e.target.value)) }, projects.map((p) => h("option", { value: p.id, selected: p.id === draft.project_id }, p.name)))),
+    !rooms.length && h("p", { class: "muted" }, "This project has no rooms yet. Add one on the start page."),
     rooms.length > 0 && h("fieldset", {}, h("legend", {}, "Rooms"), rooms.map((room) => tick(room.name, draft.room_ids.includes(room.id), (e) => {
       draft.room_ids = e.target.checked ? [...draft.room_ids, room.id] : draft.room_ids.filter((r) => r !== room.id);
     }))),
@@ -42,11 +55,13 @@ function form(store, task, rooms) {
 
 function linksCard(store, task) {
   const { data } = store;
-  const same = data.tasks.filter((t) => t.project_id === task.project_id && t.id !== task.id);
-  const before = same.filter((t) => task.after.includes(t.id));
-  const behind = same.filter((t) => t.after.includes(task.id));
+  const others = data.tasks.filter((t) => t.id !== task.id);
+  const same = others.filter((t) => t.project_id === task.project_id);     // new links stay within one project
+  const before = others.filter((t) => task.after.includes(t.id));          // a moved task keeps links with other projects
+  const behind = others.filter((t) => t.after.includes(task.id));
+  const where = (other) => (other.project_id === task.project_id ? "" : ` (${data.projects.find((p) => p.id === other.project_id)?.name})`);
   const row = (other, taskId, afterId) => h("li", {},
-    h("a", { href: `#/task/${other.id}` }, h("span", {}, other.name, other.start ? ` · ${shortDay(other.start)}` : "")),
+    h("a", { href: `#/task/${other.id}` }, h("span", {}, other.name, where(other), other.start ? ` · ${shortDay(other.start)}` : "")),
     h("button", { class: "x", type: "button", "aria-label": `Remove link to ${other.name}`,
       onclick: () => store.send(`/api/tasks/${taskId}/links/${afterId}`, "DELETE") }, "×"));
   const add = (label, options, link) => options.length > 0 && h("select", { "aria-label": label, onchange: (e) => {
@@ -60,7 +75,7 @@ function linksCard(store, task) {
     h("h3", {}, "Then comes"), h("ul", { class: "rows" }, behind.map((t) => row(t, t.id, task.id))),
     add("+ After this task comes...", same.filter((t) => !t.after.includes(task.id)),
       (other) => store.send(`/api/tasks/${other}/links`, "POST", { after_id: task.id })),
-    !same.length && h("p", { class: "muted" }, "Add a second task to link them."));
+    !same.length && !before.length && !behind.length && h("p", { class: "muted" }, "Add a second task to link them."));
 }
 
 function itemsCard(store, task) {
@@ -104,13 +119,12 @@ export function taskPage(store, id) {
   const { data } = store;
   const task = data.tasks.find((t) => t.id === id);
   if (!task) return null;
-  const rooms = data.rooms.filter((r) => r.project_id === task.project_id);
-  const home = rooms.find((r) => task.room_ids.includes(r.id));
+  const home = data.rooms.find((r) => task.room_ids.includes(r.id));
   return [
     h("a", { class: "back", href: home ? `#/room/${home.id}` : "#/" }, `‹ ${home ? home.name : "Construction"}`),
     h("h1", {}, task.name),
     warnings(store, [task]),
-    form(store, task, rooms),
+    form(store, task),
     linksCard(store, task),
     itemsCard(store, task),
     notesCard(store, { task_id: id }, task.name, data.links.filter((l) => l.task_id === id)),

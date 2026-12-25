@@ -49,7 +49,7 @@ export function overviewPage(store) {
   const project = data.projects.find((p) => p.id === store.projectId);
   const tasks = data.tasks.filter((t) => t.project_id === project.id);
   const rooms = data.rooms.filter((r) => r.project_id === project.id);
-  const ready = readyTasks(tasks);
+  const ready = readyTasks(tasks, data.tasks);
   const waiting = tasks.filter((t) => !t.done).length - ready.length;
   const roomNames = (task) => task.room_ids.map((id) => rooms.find((r) => r.id === id)?.name).filter(Boolean).join(", ");
   const taskLink = (t) => h("li", {}, h("a", { href: `#/task/${t.id}` }, h("span", {}, h("strong", {}, t.done ? `✓ ${t.name}` : t.name)),
