@@ -40,6 +40,20 @@ def test_names_rooms_and_dates(site, plan):
     assert site.call("PUT", "/api/tasks/999", {"name": "x"})[0] == 404
 
 
+def test_moving_a_task_to_another_project_keeps_its_links(site, plan):
+    other = site.ok("POST", "/api/projects", {"name": "Kitchen"})["id"]
+    room = site.ok("POST", "/api/rooms", {"project_id": other, "name": "Kitchen"})["id"]
+    assert site.call("PUT", f"/api/tasks/{plan['pipes']}", {"project_id": other, "room_ids": [plan["bath"]]})[0] == 400
+    assert site.call("PUT", f"/api/tasks/{plan['pipes']}", {"project_id": 999})[0] == 404
+    state = site.ok("PUT", f"/api/tasks/{plan['pipes']}", {"project_id": other, "room_ids": [room]})
+    moved = one(state, "tasks", plan["pipes"])
+    assert (moved["project_id"], moved["room_ids"], moved["after"]) == (other, [room], [plan["tiles"]])
+    assert one(state, "tasks", plan["walls"])["after"] == [plan["pipes"]]
+    assert one(state, "tasks", plan["walls"])["project_id"] == plan["project"]  # only this task moved
+    back = site.ok("PUT", f"/api/tasks/{plan['pipes']}", {"project_id": plan["project"]})
+    assert one(back, "tasks", plan["pipes"])["room_ids"] == []
+
+
 def test_circles_are_refused(site, plan):
     status, answer = site.call("POST", f"/api/tasks/{plan['tiles']}/links", {"after_id": plan["walls"]})
     assert status == 400 and "circle" in answer["error"]

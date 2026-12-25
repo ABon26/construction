@@ -15,6 +15,12 @@ test("ready means everything before it is done", () => {
   assert.deepEqual(readyTasks(tasks).map((t) => t.id), [2]);
 });
 
+test("a finished task of another project does not block", () => {
+  const before = task(9, [], { done: true });
+  const here = [task(1, [9])];
+  assert.deepEqual(readyTasks(here, [...here, before]).map((t) => t.id), [1]);
+});
+
 test("timeline keeps bars inside", () => {
   const { weeks, bar } = timeline([task(1, [], { start: "2027-01-02", end: "2027-01-02" }), task(2, [], { start: "2027-01-23", end: "2027-01-24" })]);
   assert.equal(weeks[0], "2026-12-28");

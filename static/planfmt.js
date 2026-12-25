@@ -21,8 +21,9 @@ export const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"
 export const totalHours = (tasks) => tasks.reduce((sum, task) => sum + task.hours, 0);
 
 // Open tasks that nothing blocks: everything they wait for is done.
-export function readyTasks(tasks) {
-  const done = new Set(tasks.filter((t) => t.done).map((t) => t.id));
+// "all" holds every task: a task can wait for one of another project.
+export function readyTasks(tasks, all = tasks) {
+  const done = new Set(all.filter((t) => t.done).map((t) => t.id));
   return tasks.filter((t) => !t.done && t.after.every((id) => done.has(id)));
 }
 

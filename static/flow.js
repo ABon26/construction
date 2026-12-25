@@ -16,7 +16,7 @@ function svg(tag, attrs, ...children) {
   return node;
 }
 
-function diagram(tasks) {
+function diagram(tasks, all) {
   const rows = flowRows(tasks);
   const across = Math.max(2, ...rows.map((r) => r.length));
   const width = across * BOX + (across - 1) * GAP + 8;
@@ -26,7 +26,7 @@ function diagram(tasks) {
     const used = row.length * BOX + (row.length - 1) * GAP;
     row.forEach((task, x) => spot.set(task.id, { x: (width - used) / 2 + x * (BOX + GAP), y: 4 + y * (HIGH + DROP) }));
   });
-  const ready = new Set(readyTasks(tasks).map((t) => t.id));
+  const ready = new Set(readyTasks(tasks, all).map((t) => t.id));
   const lines = [];
   for (const task of tasks) {
     for (const id of task.after) {
@@ -61,6 +61,17 @@ function diagram(tasks) {
   return drawing;
 }
 
+// Links with a task of another project cannot be drawn here, so they are listed.
+function elsewhere(data, tasks) {
+  const here = new Set(tasks.map((t) => t.id));
+  const project = (task) => data.projects.find((p) => p.id === task.project_id)?.name;
+  const rows = data.tasks.flatMap((task) => task.after.map((id) => [task, data.tasks.find((t) => t.id === id)]))
+    .filter(([task, before]) => before && here.has(task.id) !== here.has(before.id))
+    .map(([task, before]) => h("li", {}, h("a", { href: `#/task/${task.id}` }, `${task.name}${here.has(task.id) ? "" : ` (${project(task)})`}`), " waits for ",
+      h("a", { href: `#/task/${before.id}` }, `${before.name}${here.has(before.id) ? "" : ` (${project(before)})`}`)));
+  return rows.length > 0 && h("section", { class: "card" }, h("h2", {}, "Links with other projects"), h("ul", {}, rows));
+}
+
 export function flowPage(store) {
   const { data } = store;
   if (!data.projects.length) return [h("h1", {}, "Construction"), h("a", { href: "#/" }, "Start with a project.")];
@@ -73,7 +84,8 @@ export function flowPage(store) {
     tabs("flow"),
     warnings(store, tasks),
     h("p", { class: "muted" }, "Top to bottom: a task can start when the ones above its arrow are finished. Tap a box to open it."),
-    tasks.length ? h("div", { class: "flow" }, diagram(tasks)) : h("p", { class: "muted" }, "No tasks yet."),
+    tasks.length ? h("div", { class: "flow" }, diagram(tasks, data.tasks)) : h("p", { class: "muted" }, "No tasks yet."),
+    elsewhere(data, tasks),
     h("p", { class: "muted" }, "Blue fill = ready to start. Orange border = more than one room. Faded = done."),
     tasks.length > 1 && h("form", { class: "card", onsubmit: (e) => {
       e.preventDefault();

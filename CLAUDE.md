@@ -13,6 +13,9 @@ Text for the user is in English. He mostly uses a phone: check pages at 390 and 
 - The planning shows in the dashboard's month view and in Proton Calendar (a secret link without sign-in, his choice).
 - Flow diagram on the page itself. Note links from both sides, **private notes only**, only the title shown here.
 
+- A task can be moved to another project or room (25 Dec): only that task moves and **its links stay**, also across projects.
+  New links are still made within one project.
+
 ## Parts
 - Rust: `src/plan.rs` (all the rules), `server.rs` (addresses), `feed.rs` (calendar file), `notes.rs` (asks the notes app),
   `auth.rs` / `http.rs` (copied from the notes app). Pages: `static/` (plain JavaScript, no build step; text only, never innerHTML).
